@@ -166,7 +166,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let S={log:[],tk:[],tab:'ci',fix:null,sample:false};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.log))S=Object.assign(S,s,{fix:null,tk:Array.isArray(s.tk)?s.tk:[]})}catch(e){}
 
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({log:S.log,tk:S.tk,sample:false}))}catch(e){toast('保存できませんでした。容量がいっぱいの可能性があります。馬券の写真を減らしてください')}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({log:S.log,tk:S.tk,sample:false}))}catch(e){toast('保存できませんでした。容量がいっぱいの可能性があります。馬券の写真を減らしてください')}window.__umSync?.()};
 const visited=()=>new Set(S.log.map(x=>x.c));
 const dist=(a,b,c,d)=>{const R=6371e3,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 const km=m=>m<1000?`${Math.round(m)}m`:m<100000?`${(m/1000).toFixed(1)}km`:`${Math.round(m/1000)}km`;
@@ -272,6 +272,7 @@ function viewBook(){
 function viewLog(){
   
   return `<h2 style="margin-top:4px">来場記録 ${S.log.length}件</h2>${S.log.length?'':'<p class="note">まだ記録がありません。「来場」から始めましょう。</p>'}<ul class="log">${S.log.map((x,i)=>{const c=byId[x.c];return `<li><span><b>${esc(fullName(c))}</b> <small>${c.k}・${esc(x.d.replaceAll('-','.'))} ${esc(x.t)}・${esc(x.how)}</small>${x.m?`<br>${esc(x.m)}`:''}</span><span class="row"><button class="ghost" data-a="memo" data-i="${i}">メモ</button><button class="ghost" data-a="del" data-i="${i}">削除</button></span></li>`}).join('')}</ul>
+  ${acctHtml()}
   <h2>バックアップ</h2>
   <div class="card gate"><p class="note" style="margin:0">記録はこの端末の中だけにあります。iPhoneでは長く使わないと消えることがあるので、ときどきバックアップしてください。</p>
    <div class="row"><button class="ghost" data-a="bkCopy" style="flex:1">コピーする</button><button class="ghost" data-a="bkFile" style="flex:1">ファイルに保存</button></div>
@@ -330,6 +331,23 @@ document.addEventListener('change',async e=>{const el=e.target;
   else if(el.dataset.res){S.tk[+el.dataset.res].res=el.value;save();render()}
   else if(el.dataset.pay){S.tk[+el.dataset.pay].pay=Math.max(0,+el.value||0);save();render()}
 });
+
+// アカウント（Firebase）。状態は auth.js が window.__umAuth に入れる
+function acctHtml(){const A=window.__umAuth||{};
+  if(!A.enabled)return '<h2>アカウント</h2><p class="note">アカウント機能は準備中です。</p>';
+  if(A.user)return `<h2>アカウント</h2><div class="card gate"><span>ログイン中：<b>${esc(A.user.email)}</b></span><span class="note">${esc(A.msg||'記録はクラウドにも保存されます（馬券の写真はこの端末だけ）')}</span><button class="ghost" data-a="logout">ログアウト</button><details><summary>アカウントを削除する</summary><p class="note">クラウドの記録とアカウントを消します。この端末の記録は残ります。</p><button class="ghost" data-a="delAcct" style="width:100%;border-color:var(--dirt);color:var(--dirt)">アカウントを削除</button></details></div>`;
+  return `<h2>アカウント</h2><form class="card gate" id="acctForm" autocomplete="on"><p class="note" style="margin:0">実証実験の参加者の方は、メールアドレスとパスワードで登録してください。機種変更しても記録が残ります。</p>
+   <label>メールアドレス<input id="acEmail" type="email" autocomplete="username" required></label>
+   <label>パスワード（8文字以上）<input id="acPass" type="password" autocomplete="current-password" minlength="8" required></label>
+   <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="acAgree" style="width:22px;min-height:22px"> <span>新規登録の場合：<a href="privacy.html" target="_blank" rel="noopener">個人情報の取り扱い</a>に同意します</span></label>
+   <div class="row"><button class="btn" type="submit" style="flex:1" data-mode="in">ログイン</button><button class="ghost" type="button" data-a="signup" style="flex:1">新規登録</button></div>
+   <button class="ghost" type="button" data-a="reset">パスワードを忘れた</button>
+   ${A.msg?`<p class="note" style="margin:0;color:var(--dirt)">${esc(A.msg)}</p>`:''}</form>`;
+}
+window.__umRender=()=>{if(S.tab==='log')render()};
+window.__umData=()=>({log:S.log,tk:S.tk.map(t=>({...t,img:null}))});
+window.__umMerge=d=>{let ch=0;const ids=new Set(S.log.map(x=>x.c+x.d));(d.log||[]).forEach(x=>{if(byId[x.c]&&!ids.has(x.c+x.d)){S.log.push(x);ch=1}});const tids=new Set(S.tk.map(t=>t.id));(d.tk||[]).forEach(t=>{if(!tids.has(t.id)){S.tk.push(t);ch=1}});if(ch){S.log.sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));S.tk.sort((a,b)=>b.id.localeCompare(a.id));try{localStorage.setItem(KEY,JSON.stringify({log:S.log,tk:S.tk,sample:false}))}catch(e){}render()}};
+document.addEventListener('submit',e=>{if(e.target.id==='acctForm'){e.preventDefault();window.__umAuthDo?.('in',$('acEmail').value.trim(),$('acPass').value)}});
 let undo=null;
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===S.tab));
@@ -346,6 +364,10 @@ document.addEventListener('click',e=>{
   else if(a==='farmDemo'||a==='farm'){const c=byId[a==='farm'?b.dataset.id:$('farmSel').value];$('popIn').innerHTML=`<h2 style="margin:0 0 6px">${esc(c.full)}</h2><p class="note" style="text-align:start;margin:0 0 10px">見学の前に<br>・受付であいさつして、牧場の人の指示に従う<br>・馬に触らない、柵に近づかない、エサをあげない<br>・フラッシュ撮影、大声、喫煙はしない</p><button class="btn" data-a="farmGo" data-id="${c.id}">ルールを守ります（QRを読む）</button><button class="ghost" data-a="closeOnly" style="width:100%;margin-top:8px">やめる</button>`;$('pop').classList.add('on')}
   else if(a==='farmGo')scanFarm(byId[b.dataset.id]);
   else if(a==='closeOnly'){stopScan();$('pop').classList.remove('on')}
+  else if(a==='signup'){if(!$('acAgree').checked)return toast('個人情報の取り扱いへの同意にチェックしてください');if(!$('acctForm').reportValidity())return;window.__umAuthDo?.('up',$('acEmail').value.trim(),$('acPass').value)}
+  else if(a==='reset'){const m=$('acEmail').value.trim();if(!m)return toast('メールアドレスを入れてから押してください');window.__umAuthDo?.('reset',m)}
+  else if(a==='logout')window.__umAuthDo?.('out');
+  else if(a==='delAcct'){if(b.dataset.sure){window.__umAuthDo?.('delete')}else{b.dataset.sure='1';b.textContent='本当に削除する（もう一度押す）'}}
   else if(a==='demoToggle'){try{localStorage.setItem('umameguri-demo',DEMO?'0':'1')}catch(e){}location.reload()}
   else if(a==='bkCopy'){const j=JSON.stringify({v:1,log:S.log,tk:S.tk.map(t=>({...t,img:null}))});navigator.clipboard?.writeText(j).then(()=>toast('バックアップをコピーしました。メモ帳などに貼って保存してください'),()=>{$('bkText').value=j;toast('下の欄に出しました。全部選んでコピーしてください')})}
   else if(a==='bkFile'){const j=JSON.stringify({v:1,log:S.log,tk:S.tk});const u=URL.createObjectURL(new Blob([j],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=`umameguri-backup-${today()}.json`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
@@ -386,5 +408,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 }
 </script>
 <script src="vendor/jsQR.js"></script>
+<script src="config.js"></script>
+<script type="module" src="auth.js"></script>
 </body>
 </html>

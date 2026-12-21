@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 参加者は自分の記録だけを読み書きできる。ほかの人の記録は見えない
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'log', 'tk', 'updatedAt']);
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
