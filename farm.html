@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>うまめぐり 受付QR</title>
+<style>
+body{margin:0;background:#0f3d22;color:#fff;font:18px/1.5 system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;text-align:center;padding:16px;box-sizing:border-box}
+#qr{background:#fff;padding:16px;border-radius:20px;display:inline-block}
+#qr img,#qr svg{display:block;width:min(78vw,60vh);height:auto}
+h1{font-size:26px;margin:0 0 4px}.bar{height:8px;background:#ffffff33;border-radius:4px;overflow:hidden;margin:14px auto 6px;width:min(78vw,60vh)}.bar i{display:block;height:100%;background:#f2c230}
+.note{opacity:.85;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="name">うまめぐり 受付QR</h1>
+  <p class="note">アプリの「受付のQRを読む」でこの画面を読み取ってください</p>
+  <div id="qr"></div>
+  <div class="bar"><i id="bar"></i></div>
+  <p class="note" id="msg">30秒ごとに新しいQRに変わります</p>
+</main>
+<script src="vendor/qrcode.js"></script>
+<script>
+{
+// 使い方: farm.html?f=<牧場id>&k=<合言葉>&n=<牧場名>  （このURLは牧場さまだけが持つ）
+const q=new URLSearchParams(location.search),id=q.get('f'),key=q.get('k'),name=q.get('n');
+const $=i=>document.getElementById(i);
+if(name)$('name').textContent=name+' 受付QR';
+async function code(win){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);const s=new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(id+':'+win)));return [...s.slice(0,5)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+let last=-1;
+async function tick(){const now=Date.now(),w=Math.floor(now/30000);$('bar').style.width=(100-(now%30000)/300)+'%';
+  if(w!==last){last=w;const qr=qrcode(0,'M');qr.addData(`umameguri:f:${id}:${await code(w)}`);qr.make();$('qr').innerHTML=qr.createSvgTag({cellSize:8,margin:2,scalable:true})}}
+if(!id||!key){$('qr').remove();$('msg').textContent='URLが正しくありません。運営から届いたURLをそのまま開いてください'}
+else{tick();setInterval(tick,500);try{navigator.wakeLock?.request('screen')}catch(e){}}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>うまめぐり</title>
+<meta name="description" content="全国の中央競馬10場と地方競馬15場、ウインズ、提携した養老牧場を、現在地でチェックインして制覇していくアプリの試作です。チェックインすると競馬場ごとのスタンプが押され、全国マップの制覇率、バッジ、来場記録とメモが残ります。買った馬券を登録すると、発売場所の競馬場やウインズにもついでにチェックインでき、収支も記録できます。芝のグリーンとダートの茶色の画面で、スタンプラリーや御朱印帳のような使い方ができます。">
+<meta name="theme-color" content="#1d6b3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="うまめぐり">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--turf:light-dark(#1d6b3a,#0f3d22);--turf2:light-dark(#2f8a4e,#17502e);--dirt:light-dark(#a8642a,#c27a3c);--rail:#fff;--gold:light-dark(#d9a400,#f2c230);--bg:light-dark(#f6f4ec,#0c1a12);--card:light-dark(#fff,#13261a);--ink:light-dark(#14231a,#eef2ea);--mute:light-dark(#5c6b60,#9fb0a3);--line:light-dark(#dcd8c8,#2a3d30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--turf);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 16px 0;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;left:0;right:0;top:12px;height:6px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 26px);opacity:.85}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:900}
+header p{margin:6px 0 30px;opacity:.9;font-size:15px}
+nav{display:flex;gap:4px;position:relative;z-index:1}
+nav button{flex:1;white-space:nowrap;font-size:14px;letter-spacing:-.02em;background:transparent;color:#fff;border:0;border-radius:12px 12px 0 0;font:inherit;font-weight:700;padding:10px 4px;min-height:46px;cursor:pointer;opacity:.85}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+main{padding:18px 16px 40px}
+section{display:none}section.on{display:block}
+h2{font-size:22px;margin:22px 0 10px;line-height:1.2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.note{color:var(--mute);font-size:14px}
+button.btn,button.ghost,select{font:inherit;font-size:16px;min-height:48px;border-radius:12px;padding:10px 16px;cursor:pointer}
+button.btn{background:var(--dirt);color:#fff;border:0;font-weight:700;width:100%}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+select{width:100%;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gate{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.near{display:flex;justify-content:space-between;gap:10px;align-items:baseline;border-top:1px dashed var(--line);padding-top:10px}
+.near b{font-size:20px}
+.big{font-size:44px;font-weight:900;line-height:1}
+.prog{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.prog i{display:block;height:100%;background:var(--turf2)}
+.bars{display:grid;gap:12px;margin-top:6px}
+.bars .row{justify-content:space-between}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.stamp{text-align:center;font-size:13px;color:var(--mute)}
+.stamp svg{width:100%;height:auto;display:block}
+.stamp b{display:block;color:var(--ink);font-size:14px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.badge{border:1.5px dashed var(--line);border-radius:14px;padding:10px 12px;font-size:14px;color:var(--mute)}
+.badge.got{border:2px solid var(--gold);color:var(--ink);background:light-dark(#fff8dc,#2b2a12)}
+.badge b{display:block;font-size:15px}
+#map{width:100%;height:auto;display:block;background:light-dark(#e4efe4,#10241a);border-radius:16px}
+.log{list-style:none;margin:0;padding:0}
+.log li{border-bottom:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+.log small{color:var(--mute)}
+textarea{width:100%;font:inherit;font-size:16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:10px;min-height:70px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:92vw;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.pop{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:8;padding:16px}
+.pop.on{display:grid}
+.pop .card{max-width:380px;width:100%;text-align:center}
+.pop svg{width:200px;height:200px;animation:press .45s ease-out}
+@keyframes press{0%{transform:scale(1.6) rotate(-14deg);opacity:0}70%{transform:scale(.95) rotate(-6deg);opacity:1}100%{transform:scale(1) rotate(-8deg)}}
+@media(prefers-reduced-motion:reduce){.pop svg{animation:none}.toast{transition:none}}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input[type=number],input:not([type]),input[type=file]{font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;width:100%}
+.tks{display:grid;gap:12px}
+.tkt{display:grid;grid-template-columns:84px minmax(0,1fr);background:var(--card);border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.tkt .stub{background:var(--turf);color:#fff;display:grid;place-content:center;text-align:center;border-right:3px dashed var(--bg);padding:8px}
+.tkt .stub b{font-size:20px}.tkt.hit .stub{background:var(--gold);color:#2a2100}.tkt.miss .stub{background:var(--mute)}
+.tkt .tb{padding:10px 12px;display:grid;gap:4px}.tkt .sel{font-size:24px;font-weight:900;letter-spacing:.04em}
+.tkt img{max-width:100%;border-radius:8px;margin-top:6px}
+details{margin-top:22px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+.seg button[aria-pressed=true]{background:var(--turf);color:#fff;border-color:var(--turf)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>うまめぐり</h1>
+  <p>競馬場、ウインズ、養老牧場。行った場所にスタンプを押して、全国を制覇しよう。</p>
+  <nav role="tablist">
+    <button role="tab" data-t="ci" aria-selected="true">来場</button>
+    <button role="tab" data-t="map">マップ</button>
+    <button role="tab" data-t="tk">馬券</button>
+    <button role="tab" data-t="book">スタンプ</button>
+    <button role="tab" data-t="log">記録</button>
+  </nav>
+</div></header>
+<main class="wrap">
+  <section id="ci" class="on"></section>
+  <section id="mapS"></section>
+  <section id="tk"></section>
+  <section id="book"></section>
+  <section id="log"></section>
+</main>
+<div class="pop" id="pop"><div class="card" id="popIn"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+// 座標はおおよそ（スタンド付近）。公開前に地図で確かめる。r=判定半径(m)
+const C=[
+ {id:'sapporo',n:'札幌',k:'中央',p:'北海道',lat:43.0773,lng:141.3260,r:1000},
+ {id:'hakodate',n:'函館',k:'中央',p:'北海道',lat:41.7826,lng:140.7764,r:1000},
+ {id:'fukushima',n:'福島',k:'中央',p:'福島',lat:37.7690,lng:140.4740,r:1000},
+ {id:'niigata',n:'新潟',k:'中央',p:'新潟',lat:37.9497,lng:139.1844,r:1500},
+ {id:'tokyo',n:'東京',k:'中央',p:'東京',lat:35.6633,lng:139.4857,r:1200},
+ {id:'nakayama',n:'中山',k:'中央',p:'千葉',lat:35.7272,lng:139.9604,r:1200},
+ {id:'chukyo',n:'中京',k:'中央',p:'愛知',lat:35.0679,lng:136.9905,r:1200},
+ {id:'kyoto',n:'京都',k:'中央',p:'京都',lat:34.9074,lng:135.7285,r:1200},
+ {id:'hanshin',n:'阪神',k:'中央',p:'兵庫',lat:34.7800,lng:135.3628,r:1200},
+ {id:'kokura',n:'小倉',k:'中央',p:'福岡',lat:33.8432,lng:130.8736,r:1000},
+ {id:'obihiro',n:'帯広',k:'地方',p:'北海道',lat:42.9190,lng:143.1840,r:1200,s:'ばんえい'},
+ {id:'monbetsu',n:'門別',k:'地方',p:'北海道',lat:42.4930,lng:142.0460,r:2000},
+ {id:'morioka',n:'盛岡',k:'地方',p:'岩手',lat:39.7330,lng:141.0700,r:2000},
+ {id:'mizusawa',n:'水沢',k:'地方',p:'岩手',lat:39.1545,lng:141.1445,r:1200},
+ {id:'urawa',n:'浦和',k:'地方',p:'埼玉',lat:35.8480,lng:139.6720,r:800},
+ {id:'funabashi',n:'船橋',k:'地方',p:'千葉',lat:35.6875,lng:140.0150,r:1000},
+ {id:'ooi',n:'大井',k:'地方',p:'東京',lat:35.5930,lng:139.7413,r:1000},
+ {id:'kawasaki',n:'川崎',k:'地方',p:'神奈川',lat:35.5340,lng:139.7105,r:800},
+ {id:'kanazawa',n:'金沢',k:'地方',p:'石川',lat:36.6230,lng:136.6420,r:1500},
+ {id:'kasamatsu',n:'笠松',k:'地方',p:'岐阜',lat:35.3704,lng:136.7608,r:1000},
+ {id:'nagoya',n:'名古屋',k:'地方',p:'愛知',lat:35.0880,lng:136.7600,r:2000},
+ {id:'sonoda',n:'園田',k:'地方',p:'兵庫',lat:34.7581,lng:135.4313,r:1000},
+ {id:'himeji',n:'姫路',k:'地方',p:'兵庫',lat:34.8420,lng:134.6760,r:1200},
+ {id:'kochi',n:'高知',k:'地方',p:'高知',lat:33.5130,lng:133.5580,r:2000},
+ {id:'saga',n:'佐賀',k:'地方',p:'佐賀',lat:33.3590,lng:130.4810,r:1200}
+];
+// JRAの場外発売所（ウインズ・エクセル・ライトウインズ, 2026年12月時点の一覧）。座標は未設定＝GPS判定は準備中
+const W=[['釧路','北海道'],['札幌','北海道'],['津軽','青森'],['横手','秋田'],['新白河','福島'],['茨城境','茨城','エクセル'],['阿見','茨城','ライトウインズ'],['浦和','埼玉'],['錦糸町','東京'],['浅草','東京'],['後楽園','東京'],['銀座','東京'],['汐留','東京'],['新宿','東京'],['渋谷','東京'],['田無','東京','エクセル'],['立川','東京'],['新横浜','神奈川'],['横浜','神奈川'],['伊勢佐木','神奈川','エクセル'],['石和','山梨'],['浜松','静岡','エクセル'],['名古屋','愛知'],['京都','京都'],['梅田','大阪'],['道頓堀','大阪'],['難波','大阪'],['りんくう','大阪','ライトウインズ'],['神戸','兵庫'],['姫路','兵庫'],['米子','鳥取'],['広島','広島'],['小郡','山口'],['高松','香川'],['博多','福岡','エクセル'],['八代','熊本'],['宮崎','宮崎']]
+ .map(([n,p,t='ウインズ'],i)=>({id:'w'+i,n,p,k:'ウインズ',full:t+(n==='りんくう'?'りんくうタウン':n),lat:null,lng:null,r:250}));
+// 養老牧場は提携した牧場だけを載せる。key は受付のQRの合言葉（farm.html と同じ値）
+const FARMS=[];
+const F_DEMO=[['ひだかの丘','北海道','日高',42.39,142.38],['うらかわ桜','北海道','浦河',42.17,142.80],['とまこまい風','北海道','胆振',42.66,141.70],['十和田ポニー','青森','十和田',40.60,141.20],['那須高原','栃木','那須',37.05,140.00],['霞ヶ浦のんびり','茨城','霞ヶ浦',36.05,140.35],['阿蘇やまなみ','熊本','阿蘇',32.95,131.05],['霧島ふもと','鹿児島','霧島',31.85,130.80]]
+ .map(([n,p,a,lat,lng],i)=>({id:'f'+i,n,p,a,k:'牧場',full:n+'牧場',lat,lng,r:300,qr:true,key:'demo-key-'+i,demo:true}));
+let DEMO=false;try{DEMO=localStorage.getItem('umameguri-demo')==='1'}catch(e){}
+const F=FARMS.concat(DEMO?F_DEMO:[]);
+const ALL=C.concat(W,F);
+const fullName=c=>c.k==='ウインズ'||c.k==='牧場'?c.full:c.n+'競馬場';
+const cnt=v=>C.filter(c=>v.has(c.id)).length;
+const byId=Object.fromEntries(ALL.map(c=>[c.id,c]));
+const GROUPS=[
+ {n:'はじめの一歩',d:'はじめてチェックイン',f:v=>v.size>=1},
+ {n:'中央10場制覇',d:'中央の10場すべて',f:v=>C.filter(c=>c.k==='中央').every(c=>v.has(c.id))},
+ {n:'地方15場制覇',d:'地方の15場すべて',f:v=>C.filter(c=>c.k==='地方').every(c=>v.has(c.id))},
+ {n:'全国25場制覇',d:'中央・地方のすべて',f:v=>C.every(c=>v.has(c.id))},
+ {n:'ウインズ巡り',d:'場外発売所5か所',f:v=>W.filter(c=>v.has(c.id)).length>=5},
+ {n:'引退馬に会いに',d:'養老牧場でチェックイン',f:v=>F.some(c=>v.has(c.id))},
+ {n:'牧場3か所',d:'養老牧場を3か所',f:v=>F.filter(c=>v.has(c.id)).length>=3},
+ {n:'馬券デビュー',d:'馬券を登録してチェックイン',f:(v,L)=>L.some(x=>/馬券/.test(x.how))},
+ {n:'北の大地',d:'札幌・函館・帯広・門別',f:v=>['sapporo','hakodate','obihiro','monbetsu'].every(i=>v.has(i))},
+ {n:'南関東4場',d:'浦和・船橋・大井・川崎',f:v=>['urawa','funabashi','ooi','kawasaki'].every(i=>v.has(i))},
+ {n:'東北めぐり',d:'福島・盛岡・水沢',f:v=>['fukushima','morioka','mizusawa'].every(i=>v.has(i))},
+ {n:'東海の砂',d:'中京・笠松・名古屋',f:v=>['chukyo','kasamatsu','nagoya'].every(i=>v.has(i))},
+ {n:'関西制覇',d:'京都・阪神・園田・姫路',f:v=>['kyoto','hanshin','sonoda','himeji'].every(i=>v.has(i))},
+ {n:'西の果て',d:'小倉・佐賀・高知',f:v=>['kokura','saga','kochi'].every(i=>v.has(i))},
+ {n:'ばんえい体験',d:'帯広でチェックイン',f:v=>v.has('obihiro')},
+ {n:'常連さん',d:'同じ競馬場に10回',f:(v,L)=>C.some(c=>L.filter(x=>x.c===c.id).length>=10)}
+];
+const KEY='umameguri-v1';
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const hm=()=>new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={log:[],tk:[],tab:'ci',fix:null,sample:false};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.log))S=Object.assign(S,s,{fix:null,tk:Array.isArray(s.tk)?s.tk:[]})}catch(e){}
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({log:S.log,tk:S.tk,sample:false}))}catch(e){toast('保存できませんでした。容量がいっぱいの可能性があります。馬券の写真を減らしてください')}};
+const visited=()=>new Set(S.log.map(x=>x.c));
+const dist=(a,b,c,d)=>{const R=6371e3,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const km=m=>m<1000?`${Math.round(m)}m`:m<100000?`${(m/1000).toFixed(1)}km`:`${Math.round(m/1000)}km`;
+const $=id=>document.getElementById(id);
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)};
+
+// オリジナルのスタンプ（競馬場のロゴ・マスコット・馬の写真は使わない）
+function stamp(c,on,date){
+  const col=c.k==='中央'?'#1d6b3a':c.k==='地方'?'#a8642a':c.k==='牧場'?'#7a5a12':'#2b4f86',ink=on?col:'currentColor',o=on?1:.28,dash=on?'':'stroke-dasharray="5 5"';
+  const L=c.n.length,big=L>4?20:L>3?24:L>2?30:L>1?40:56;
+  return `<svg viewBox="0 0 120 120" role="img" aria-label="${esc(c.n)}${on?'のスタンプ':'（未訪問）'}"><g opacity="${o}" fill="none" stroke="${ink}">
+  <circle cx="60" cy="60" r="55" stroke-width="4" ${dash}/><ellipse cx="60" cy="60" rx="42" ry="30" stroke-width="2.5"/><ellipse cx="60" cy="60" rx="34" ry="22" stroke-width="1.2"/></g>
+  <g fill="${ink}" opacity="${o}" text-anchor="middle" font-family="Zen Kaku Gothic New,sans-serif"><text x="60" y="${60+big*.36}" font-size="${big}" font-weight="900">${esc(c.n)}</text>
+  <text x="60" y="22" font-size="11" font-weight="700">${c.k==='ウインズ'?esc(c.full.replace(c.n,'')):c.k==='牧場'?'養老牧場':c.k}${c.s?'・'+esc(c.s):''}</text><text x="60" y="108" font-size="11" font-weight="700">${on&&date?esc(date.replaceAll('-','.')):'未訪問'}</text></g></svg>`;
+}
+
+function nearest(lat,lng){return ALL.filter(c=>c.lat!=null).map(c=>({c,m:dist(lat,lng,c.lat,c.lng)})).sort((a,b)=>a.m-b.m)[0]}
+
+function doCheckin(c,how){
+  if(S.log.some(x=>x.c===c.id&&x.d===today()))return toast(`${c.n}は今日チェックイン済みです`);
+  const first=!visited().has(c.id),before=GROUPS.filter(g=>g.f(visited(),S.log)).map(g=>g.n);
+  if(S.sample){S.log=[];S.sample=false}
+  S.log.unshift({c:c.id,d:today(),t:hm(),m:'',how});save();
+  const got=GROUPS.filter(g=>g.f(visited(),S.log)&&!before.includes(g.n));
+  const n=S.log.filter(x=>x.c===c.id).length;
+  $('popIn').innerHTML=`${stamp(c,true,today())}<h2 style="margin:6px 0">${esc(fullName(c))}にチェックイン</h2><p class="note" style="margin:0 0 10px">${first?'はじめての来場です。':`${n}回目の来場です。`}${got.length?'<br><b style="color:var(--ink)">バッジ獲得：'+got.map(g=>esc(g.n)).join('、')+'</b>':''}</p><textarea id="memoNew" placeholder="ひとことメモ（任意）"></textarea><div class="row" style="margin-top:10px"><button class="btn" data-a="closePop">スタンプ帳にしまう</button></div>`;
+  $('pop').classList.add('on');render();
+}
+
+function viewCI(){
+  const v=visited(),f=S.fix;
+  let nearHtml='<p class="note" style="margin:0">位置情報で、いま競馬場の敷地にいるかを確かめます。位置は端末の中で計算し、どこにも送りません。</p>';
+  if(f){const nb=nearest(f.lat,f.lng),inside=nb.m<=nb.c.r+Math.min(f.acc,300);
+    nearHtml=`<div class="near"><span>いちばん近い場所<br><b>${esc(fullName(nb.c))}</b> <span class="note">${nb.c.k}・${esc(nb.c.p)}</span></span><span style="text-align:end"><b>${km(nb.m)}</b><br><span class="note">誤差 ±${Math.round(f.acc)}m</span></span></div>
+    ${inside?nb.c.qr?`<button class="btn" data-a="farm" data-id="${nb.c.id}">牧場のQRを読んでチェックイン</button>`:`<button class="btn" data-a="ci" data-id="${nb.c.id}">${esc(fullName(nb.c))}にチェックイン</button>`:f.acc>500?'<p class="note">位置の誤差が大きすぎます。屋外に出るか、少し待ってからもう一度試してください。</p>':`<p class="note">競馬場の外にいるようです。あと${km(nb.m-nb.c.r)}ほど近づくとチェックインできます。</p>`}`}
+  const nc=C.filter(c=>c.k==='中央'&&v.has(c.id)).length,nl=C.filter(c=>c.k==='地方'&&v.has(c.id)).length;
+  return `<div class="card gate">
+    <div class="row" style="justify-content:space-between"><span><span class="big">${cnt(v)}</span><span style="font-size:20px;font-weight:700"> / ${C.length}場</span></span><span class="note">中央 ${nc}/10・地方 ${nl}/15</span></div>
+    <button class="btn" data-a="gps">現在地でチェックイン</button>
+    ${nearHtml}
+  </div>
+  ${DEMO?`<div class="card" style="margin-top:12px">
+    <b>デモ：この競馬場にいることにする</b>
+    <p class="note" style="margin:2px 0 8px">デモモード中だけ表示されます（「記録」タブの下で切り替え）。</p>
+    <div class="row"><select id="demoSel" aria-label="競馬場を選ぶ">${['中央','地方'].map(k=>`<optgroup label="${k}">${C.filter(c=>c.k===k).map(c=>`<option value="${c.id}">${esc(c.n)}（${esc(c.p)}）</option>`).join('')}</optgroup>`).join('')}</select><button class="ghost" data-a="demo" style="width:100%">この競馬場でチェックイン</button></div>
+  </div>`:''}
+  ${S.sample?'<p class="note">いまは見本の記録が5件入っています。最初のチェックインで消えます。</p>':''}
+  <h2>養老牧場</h2>
+  <div class="card gate"><p style="margin:0">引退した競走馬が暮らす牧場です。提携した牧場で、受付にある<b>30秒ごとに変わるQR</b>を読むとチェックインできます。</p>
+   ${F.length?`<div class="row"><select id="farmSel" aria-label="牧場を選ぶ" style="flex:1 1 220px">${F.map(c=>`<option value="${c.id}">${esc(c.full)}（${esc(c.p)}${c.a?'・'+esc(c.a):''}）</option>`).join('')}</select><button class="btn" data-a="farmDemo" style="flex:1 1 200px">受付のQRを読む</button></div>`:'<p class="note" style="margin:0">提携牧場は準備中です。</p>'}
+   <p class="note" style="margin:0">見学は予約が基本です。馬に触らない、エサをあげない、フラッシュをたかない、を守ってください。${DEMO?'（デモの牧場は架空です）':''}</p></div>
+  <h2>次に狙う競馬場</h2>
+  <div class="stamps">${C.filter(c=>!v.has(c.id)).slice(0,6).map(c=>`<div class="stamp">${stamp(c,false)}<b>${esc(c.n)}</b>${c.k}・${esc(c.p)}</div>`).join('')}</div>`;
+}
+
+function viewMap(){
+  const v=visited(),pc=k=>{const a=C.filter(c=>!k||c.k===k);return [a.filter(c=>v.has(c.id)).length,a.length]};
+  const bar=(lab,[a,b])=>`<div><div class="row"><b>${lab}</b><span>${a} / ${b}場（${Math.round(a/b*100)}%）</span></div><div class="prog"><i style="width:${a/b*100}%"></i></div></div>`;
+  return `<h2 style="margin-top:4px">全国 ${pc()[0]} / ${C.length}場を制覇</h2>
+  <svg id="map" viewBox="0 0 600 640" role="img" aria-label="全国の競馬場の地図"></svg>
+  <p class="note">緑の丸が中央、茶色の四角が地方、金茶の三角が養老牧場。塗りつぶしは訪問済み。地図の形は競馬場の位置から描いた略図です。</p>
+  <div class="card bars">${bar('中央',pc('中央'))}${bar('地方',pc('地方'))}${bar('全国',pc())}</div>
+  <h2>バッジ</h2>
+  <div class="badges">${GROUPS.map(g=>{const ok=g.f(v,S.log);return `<div class="badge ${ok?'got':''}"><b>${ok?'★ ':''}${esc(g.n)}</b>${esc(g.d)}</div>`}).join('')}</div>`;
+}
+function drawMap(){
+  const svg=$('map');if(!svg)return;const v=visited();
+  // 本土は経度128.5–146、緯度30.5–45.8 を投影。南関東は拡大図
+  const X=l=>(l-129.5)/(145.8-129.5)*560+20,Y=l=>(45.8-l)/(45.8-30.8)*600+20;
+  const KANTO=['urawa','funabashi','ooi','kawasaki','tokyo','nakayama'],KANSAI=['himeji','hanshin','sonoda','kyoto','chukyo','nagoya','kasamatsu'];
+  const wx=l=>40+(l-134.5)/(137.15-134.5)*250,wy=l=>90+(35.45-l)/(35.45-34.7)*170;
+  const kx=l=>360+(l-139.42)/(140.08-139.42)*220,ky=l=>440+(35.9-l)/(35.9-35.48)*170;
+  const pt=(c,x,y,lab)=>{const on=v.has(c.id),col=c.k==='中央'?'#1d6b3a':c.k==='牧場'?'#7a5a12':'#a8642a';
+    const shape=c.k==='牧場'?`<path d="M${x} ${y-9}L${x+9} ${y+7}H${x-9}Z" fill="${on?col:'var(--card)'}" stroke="${col}" stroke-width="2.5"/>`:c.k==='中央'?`<circle cx="${x}" cy="${y}" r="8" fill="${on?col:'var(--card)'}" stroke="${col}" stroke-width="3"/>`:`<rect x="${x-7}" y="${y-7}" width="14" height="14" fill="${on?col:'var(--card)'}" stroke="${col}" stroke-width="3"/>`;
+    return `<g>${shape}<text x="${x+lab[0]}" y="${y+lab[1]}" font-size="15" font-weight="${on?900:500}" fill="currentColor" text-anchor="${lab[2]||'start'}">${esc(c.n)}</text></g>`};
+  const LAB={niigata:[-12,5,'end'],kanazawa:[-12,5,'end'],kasamatsu:[-12,-4,'end'],nagoya:[-12,14,'end'],chukyo:[12,10],kyoto:[12,-2],sonoda:[-4,22,'end'],hanshin:[-10,-10,'end'],himeji:[-12,5,'end'],kokura:[12,-4],saga:[-12,5,'end'],kochi:[12,5],fukushima:[12,5],monbetsu:[-10,20,'end'],obihiro:[12,5],sapporo:[-12,5,'end'],hakodate:[-12,5,'end'],morioka:[12,5],mizusawa:[12,5]};
+  const KL={urawa:[12,5],funabashi:[12,5],ooi:[12,5],kawasaki:[-12,5,'end'],tokyo:[-12,5,'end'],nakayama:[12,5]};
+  let s=`<g fill="none" stroke="var(--line)" stroke-width="1">${[...Array(8)].map((_,i)=>`<line x1="0" x2="600" y1="${40+i*80}" y2="${40+i*80}"/>`).join('')}</g>`;
+  const tkx=X(139.6),tky=Y(35.65);
+  s+=`<rect x="350" y="420" width="240" height="205" rx="12" fill="var(--card)" stroke="var(--line)"/><text x="362" y="444" font-size="14" fill="currentColor" font-weight="700">南関東（拡大）</text><line x1="${tkx}" y1="${tky}" x2="350" y2="470" stroke="var(--line)" stroke-dasharray="4 4"/><circle cx="${tkx}" cy="${tky}" r="14" fill="none" stroke="var(--line)" stroke-width="2"/>`;
+  const ksx=X(135.9),ksy=Y(35.0);
+  s+=`<rect x="20" y="40" width="300" height="250" rx="12" fill="var(--card)" stroke="var(--line)"/><text x="32" y="64" font-size="14" fill="currentColor" font-weight="700">関西・東海（拡大）</text><line x1="${ksx}" y1="${ksy}" x2="200" y2="290" stroke="var(--line)" stroke-dasharray="4 4"/><ellipse cx="${ksx}" cy="${ksy}" rx="${(X(137.1)-X(134.6))/2+12}" ry="26" fill="none" stroke="var(--line)" stroke-width="2"/>`;
+  const WL={himeji:[0,-14,'middle'],hanshin:[-6,-12,'end'],sonoda:[6,22],kyoto:[12,5],chukyo:[12,10],nagoya:[-12,5,'end'],kasamatsu:[12,5]};
+  s+=C.filter(c=>KANSAI.includes(c.id)).map(c=>pt(c,wx(c.lng),wy(c.lat),WL[c.id])).join('');
+  s+=C.filter(c=>!KANTO.includes(c.id)&&!KANSAI.includes(c.id)).map(c=>pt(c,X(c.lng),Y(c.lat),LAB[c.id]||[12,5])).join('');
+  s+=C.filter(c=>KANTO.includes(c.id)).map(c=>pt(c,kx(c.lng),ky(c.lat),KL[c.id])).join('');
+  const FL={f0:[12,-4],f1:[12,14],f2:[-12,-8,'end'],f3:[12,5],f4:[12,5],f5:[-12,14,'end'],f6:[12,5],f7:[12,12]};
+  s+=F.map(c=>pt({...c,n:c.a},X(c.lng),Y(c.lat),FL[c.id])).join('');
+  svg.innerHTML=s;
+}
+
+function viewBook(){
+  const v=visited(),first=id=>{const a=S.log.filter(x=>x.c===id);return a.length?a[a.length-1].d:null};
+  return ['中央','地方'].map(k=>`<h2 style="${k==='中央'?'margin-top:4px':''}">${k}競馬 <span class="note">${C.filter(c=>c.k===k&&v.has(c.id)).length} / ${C.filter(c=>c.k===k).length}</span></h2>
+  <div class="stamps">${C.filter(c=>c.k===k).map(c=>{const n=S.log.filter(x=>x.c===c.id).length;return `<div class="stamp">${stamp(c,v.has(c.id),first(c.id))}<b>${esc(c.n)}</b>${n?`${n}回`:esc(c.p)}</div>`}).join('')}</div>`).join('')+
+  `<h2>ウインズ <span class="note">${W.filter(c=>v.has(c.id)).length} / ${W.length}</span></h2>
+  <div class="stamps">${W.map(c=>{const n=S.log.filter(x=>x.c===c.id).length;return `<div class="stamp">${stamp(c,v.has(c.id),first(c.id))}<b>${esc(c.full)}</b>${n?`${n}回`:esc(c.p)}</div>`}).join('')}</div>
+  <h2>養老牧場 <span class="note">${F.filter(c=>v.has(c.id)).length} / ${F.length}${DEMO?'（デモ）':''}</span></h2>
+  <div class="stamps">${F.map(c=>{const n=S.log.filter(x=>x.c===c.id).length;return `<div class="stamp">${stamp(c,v.has(c.id),first(c.id))}<b>${esc(c.full)}</b>${n?`${n}回`:esc(c.p)+'・'+esc(c.a)}</div>`}).join('')}</div>
+  <p class="note">スタンプの日付は、はじめて来場した日です。ウインズは馬券を登録したときにチェックインできます。</p>`;
+}
+
+function viewLog(){
+  
+  return `<h2 style="margin-top:4px">来場記録 ${S.log.length}件</h2>${S.log.length?'':'<p class="note">まだ記録がありません。「来場」から始めましょう。</p>'}<ul class="log">${S.log.map((x,i)=>{const c=byId[x.c];return `<li><span><b>${esc(fullName(c))}</b> <small>${c.k}・${esc(x.d.replaceAll('-','.'))} ${esc(x.t)}・${esc(x.how)}</small>${x.m?`<br>${esc(x.m)}`:''}</span><span class="row"><button class="ghost" data-a="memo" data-i="${i}">メモ</button><button class="ghost" data-a="del" data-i="${i}">削除</button></span></li>`}).join('')}</ul>
+  <h2>バックアップ</h2>
+  <div class="card gate"><p class="note" style="margin:0">記録はこの端末の中だけにあります。iPhoneでは長く使わないと消えることがあるので、ときどきバックアップしてください。</p>
+   <div class="row"><button class="ghost" data-a="bkCopy" style="flex:1">コピーする</button><button class="ghost" data-a="bkFile" style="flex:1">ファイルに保存</button></div>
+   <textarea id="bkText" placeholder="復元するときは、ここにバックアップを貼り付けてください"></textarea>
+   <button class="ghost" data-a="bkLoad">貼り付けた内容を読み込む</button></div>
+  <details><summary>設定</summary><div class="card gate" style="margin-top:8px"><span>デモモード：${DEMO?'オン':'オフ'}</span><p class="note" style="margin:0">自宅で試すときに、競馬場や架空の牧場にいることにできます。</p><button class="ghost" data-a="demoToggle">${DEMO?'デモモードをやめる':'デモモードにする'}</button></div></details>
+  <details><summary>画像と権利について</summary><div class="note">
+  <p>このアプリは馬の写真を載せません。日本では馬の名前や姿に「物のパブリシティ権」は認められていません（最高裁 2004年2月13日、ギャロップレーサー事件）が、写真には撮った人の著作権があり、競馬場は場内撮影を私的使用に限っています。スタンプはすべてこのアプリのオリジナルの図案で、競馬場や主催者のロゴ・マスコットは使っていません。</p>
+  <p>競馬場の位置はおおよそです。実際に行って判定がずれる場合は、記録から削除してください。</p></div></details>`;
+}
+
+
+const KINDS=['単勝','複勝','枠連','馬連','ワイド','馬単','3連複','3連単','WIN5'];
+const yen=n=>Number(n||0).toLocaleString('ja-JP')+'円';
+let tkImg=null;
+function viewTk(){
+  const inv=S.tk.reduce((a,t)=>a+ +t.amt,0),pay=S.tk.reduce((a,t)=>a+(t.res==='hit'?+t.pay:0),0);
+  const opt=(arr)=>arr.map(c=>`<option value="${c.id}">${esc(c.k==='ウインズ'?c.full:c.n)}（${esc(c.p)}）</option>`).join('');
+  return `<div class="card gate">
+   <b style="font-size:18px">買った馬券を登録</b>
+   <p class="note" style="margin:-6px 0 0">発売場所が競馬場かウインズで、いまそこにいれば、ついでにチェックインします。</p>
+   <label>発売場所<select id="tkPlace"><optgroup label="競馬場">${opt(C)}</optgroup><optgroup label="ウインズ・エクセル">${opt(W)}</optgroup><option value="net">ネット投票・その他</option></select></label>
+   <div class="row"><label style="flex:2">レース<select id="tkRace">${opt(C)}</select></label><label style="flex:1">R<select id="tkR">${[...Array(12)].map((_,i)=>`<option ${i===10?'selected':''}>${i+1}</option>`).join('')}</select></label></div>
+   <div class="row"><label style="flex:1">券種<select id="tkKind">${KINDS.map(k=>`<option>${k}</option>`).join('')}</select></label><label style="flex:1">金額（円）<input id="tkAmt" type="number" inputmode="numeric" min="100" step="100" value="1000"></label></div>
+   <label>買い目<input id="tkSel" placeholder="例：3-7 または 5"></label>
+   <label>馬券の写真（任意・この端末の中だけに保存）<input id="tkPhoto" type="file" accept="image/*"></label>
+   ${DEMO?'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="tkDemo" style="width:22px;min-height:22px"> デモ：いま発売場所にいることにする</label>':''}
+   <button class="btn" data-a="tkSave">登録してチェックイン</button>
+  </div>
+  <h2>登録した馬券 ${S.tk.length}枚</h2>
+  ${S.tk.length?`<div class="card row" style="justify-content:space-around;text-align:center"><span><span class="note">購入</span><br><b>${yen(inv)}</b></span><span><span class="note">払戻</span><br><b>${yen(pay)}</b></span><span><span class="note">回収率</span><br><b>${inv?Math.round(pay/inv*100):0}%</b></span></div>`:''}
+  <div class="tks">${S.tk.map((t,i)=>{const r=byId[t.race],pl=t.place==='net'?'ネット投票':fullName(byId[t.place]);return `<div class="tkt ${t.res}">
+    <div class="stub"><b>${esc(t.kind)}</b><span>${esc(t.d.slice(5).replace('-','/'))}</span></div>
+    <div class="tb"><div><b>${esc(r.n)} ${esc(t.r)}R</b> <span class="note">${esc(pl)}で購入${t.ci?'・チェックイン済み':''}</span></div>
+     <div class="sel">${esc(t.sel||'—')}</div><div class="row" style="justify-content:space-between"><span>${yen(t.amt)}</span>
+     <span class="row"><select data-res="${i}" aria-label="結果" style="width:auto;min-height:40px;padding:4px 8px">${[['pend','結果待ち'],['hit','的中'],['miss','はずれ']].map(([v,l])=>`<option value="${v}" ${t.res===v?'selected':''}>${l}</option>`).join('')}</select>${t.res==='hit'?`<input data-pay="${i}" type="number" inputmode="numeric" value="${+t.pay||''}" placeholder="払戻" aria-label="払戻額" style="width:110px;min-height:40px">`:''}</span></div>
+     ${t.img?`<img src="${t.img}" alt="馬券の写真">`:''}<button class="ghost" data-a="tkDel" data-i="${i}" style="min-height:40px;padding:4px 12px;margin-top:6px">削除</button></div></div>`}).join('')||'<p class="note">まだ馬券がありません。</p>'}</div>
+  <p class="note">表示はこのアプリ独自のデザインです。馬券の写真はあなたの端末の中だけに保存し、ほかの人には見えません。アプリで馬券を買ったり払い戻したりはできません。</p>`;
+}
+function tkSave(){
+  const t={id:Date.now().toString(36),d:today(),place:$('tkPlace').value,race:$('tkRace').value,r:$('tkR').value,kind:$('tkKind').value,amt:Math.max(0,+$('tkAmt').value||0),sel:$('tkSel').value.trim(),res:'pend',pay:0,img:tkImg,ci:false};
+  const fin=ok=>{if(ok){t.ci=true}S.tk.unshift(t);tkImg=null;save();render();if(ok)doCheckin(byId[t.place],ok)};
+  if(t.place==='net'){fin(null);return toast('馬券を登録しました')}
+  const pl=byId[t.place];
+  if($('tkDemo')?.checked)return fin('馬券＋デモ');
+  if(pl.lat==null){fin(null);return toast(`登録しました。${fullName(pl)}は位置データ準備中のため、チェックインは保留です`)}
+  if(!navigator.geolocation){fin(null);return toast('登録しました。位置情報が使えないのでチェックインはしていません')}
+  toast('現在地を確かめています…');
+  navigator.geolocation.getCurrentPosition(p=>{const m=dist(p.coords.latitude,p.coords.longitude,pl.lat,pl.lng);
+    if(m<=pl.r+Math.min(p.coords.accuracy,300))fin('馬券＋GPS');else{fin(null);toast(`登録しました。${fullName(pl)}から${km(m)}離れているのでチェックインはしていません`)}},
+   ()=>{fin(null);toast('登録しました。位置情報が使えなかったのでチェックインはしていません')},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+}
+function shrink(file){return new Promise(res=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',.7))};im.onerror=()=>res(null);im.src=u})}
+document.addEventListener('change',async e=>{const el=e.target;
+  if(el.id==='tkPhoto'&&el.files[0]){tkImg=await shrink(el.files[0]);toast(tkImg?'写真を読み込みました':'写真を読み込めませんでした')}
+  else if(el.dataset.res){S.tk[+el.dataset.res].res=el.value;save();render()}
+  else if(el.dataset.pay){S.tk[+el.dataset.pay].pay=Math.max(0,+el.value||0);save();render()}
+});
+let undo=null;
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===S.tab));
+  const map={ci:'ci',map:'mapS',tk:'tk',book:'book',log:'log'};
+  for(const [t,id] of Object.entries(map)){const el=$(id);el.classList.toggle('on',t===S.tab);if(t===S.tab)el.innerHTML=t==='ci'?viewCI():t==='map'?viewMap():t==='tk'?viewTk():t==='book'?viewBook():viewLog()}
+  if(S.tab==='map')drawMap();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('nav button');if(t){S.tab=t.dataset.t;render();save();return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='ci')doCheckin(byId[b.dataset.id],'GPS');
+  else if(a==='tkSave')tkSave();
+  else if(a==='tkDel'){const i=+b.dataset.i;undo={tk:1,i,x:S.tk[i]};S.tk.splice(i,1);save();render();toast('馬券を削除しました')}
+  else if(a==='farmDemo'||a==='farm'){const c=byId[a==='farm'?b.dataset.id:$('farmSel').value];$('popIn').innerHTML=`<h2 style="margin:0 0 6px">${esc(c.full)}</h2><p class="note" style="text-align:start;margin:0 0 10px">見学の前に<br>・受付であいさつして、牧場の人の指示に従う<br>・馬に触らない、柵に近づかない、エサをあげない<br>・フラッシュ撮影、大声、喫煙はしない</p><button class="btn" data-a="farmGo" data-id="${c.id}">ルールを守ります（QRを読む）</button><button class="ghost" data-a="closeOnly" style="width:100%;margin-top:8px">やめる</button>`;$('pop').classList.add('on')}
+  else if(a==='farmGo')scanFarm(byId[b.dataset.id]);
+  else if(a==='closeOnly'){stopScan();$('pop').classList.remove('on')}
+  else if(a==='demoToggle'){try{localStorage.setItem('umameguri-demo',DEMO?'0':'1')}catch(e){}location.reload()}
+  else if(a==='bkCopy'){const j=JSON.stringify({v:1,log:S.log,tk:S.tk.map(t=>({...t,img:null}))});navigator.clipboard?.writeText(j).then(()=>toast('バックアップをコピーしました。メモ帳などに貼って保存してください'),()=>{$('bkText').value=j;toast('下の欄に出しました。全部選んでコピーしてください')})}
+  else if(a==='bkFile'){const j=JSON.stringify({v:1,log:S.log,tk:S.tk});const u=URL.createObjectURL(new Blob([j],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=`umameguri-backup-${today()}.json`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+  else if(a==='bkLoad'){try{const d=JSON.parse($('bkText').value);if(!Array.isArray(d.log))throw 0;const ids=new Set(S.log.map(x=>x.c+x.d));d.log.forEach(x=>{if(byId[x.c]&&!ids.has(x.c+x.d))S.log.push(x)});const tids=new Set(S.tk.map(t=>t.id));(d.tk||[]).forEach(t=>{if(!tids.has(t.id))S.tk.push(t)});S.log.sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));save();render();toast('バックアップを読み込みました')}catch(e){toast('読み込めませんでした。コピーした内容をそのまま貼ってください')}}
+  else if(a==='demo')doCheckin(byId[$('demoSel').value],'デモ');
+  else if(a==='gps'){
+    if(!navigator.geolocation)return toast('この端末では位置情報が使えません');
+    toast('現在地を確かめています…');
+    navigator.geolocation.getCurrentPosition(p=>{S.fix={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};render()},
+      ()=>toast('位置情報を使えませんでした。設定で位置情報を許可してください'),{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+  }
+  else if(a==='closePop'){const m=$('memoNew')?.value.trim();if(m){S.log[0].m=m;save()}$('pop').classList.remove('on');render()}
+  else if(a==='del'){const i=+b.dataset.i;undo={i,x:S.log[i]};S.log.splice(i,1);save();render();
+    const t=$('toast');t.innerHTML='記録を削除しました <button class="ghost" data-a="undo" style="min-height:36px;padding:4px 10px;color:inherit;border-color:currentColor;pointer-events:auto">元に戻す</button>';t.style.pointerEvents='auto';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>{t.classList.remove('on');t.style.pointerEvents='none'},5000)}
+  else if(a==='undo'&&undo){(undo.tk?S.tk:S.log).splice(undo.i,0,undo.x);undo=null;save();render();$('toast').classList.remove('on')}
+  else if(a==='memo'){const i=+b.dataset.i,li=b.closest('li');li.innerHTML=`<textarea id="memoEd" style="grid-column:1/-1">${esc(S.log[i].m)}</textarea><button class="btn" data-a="memoSave" data-i="${i}" style="grid-column:1/-1">メモを保存</button>`;$('memoEd').focus()}
+  else if(a==='memoSave'){S.log[+b.dataset.i].m=$('memoEd').value.trim();save();render();toast('メモを保存しました')}
+});
+$('pop').addEventListener('click',e=>{if(e.target.id==='pop'){stopScan();$('pop').classList.remove('on')}});
+// 牧場の30秒QR: 中身は "umameguri:f:<牧場id>:<コード>"。コード = HMAC-SHA256(key, id:時間枠) の先頭10文字
+async function farmCode(f,win){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(f.key),{name:'HMAC',hash:'SHA-256'},false,['sign']);const sig=new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(f.id+':'+win)));return [...sig.slice(0,5)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+let scanStream=null,scanTimer=null;
+function stopScan(){clearInterval(scanTimer);scanTimer=null;scanStream?.getTracks().forEach(t=>t.stop());scanStream=null}
+async function checkCode(f,txt){const m=/^umameguri:f:([\w-]+):([0-9a-f]{10})$/.exec(txt||'');if(!m)return 'このQRはうまめぐりのものではありません';if(m[1]!==f.id)return '別の牧場のQRです';const w=Math.floor(Date.now()/30000);for(const d of [0,-1,1])if(await farmCode(f,w+d)===m[2])return true;return 'QRの期限が切れています。今の画面のQRを読んでください'}
+async function done(f,txt){const r=await checkCode(f,txt);if(r===true){stopScan();doCheckin(f,S.fix?'GPS＋QR':'QR')}else toast(r)}
+async function scanFarm(f){
+  $('popIn').innerHTML=`<h2 style="margin:0 0 6px">${esc(f.full)}の受付QR</h2><video id="vid" playsinline muted style="width:100%;border-radius:12px;background:#000;aspect-ratio:1;object-fit:cover"></video><p class="note" id="scanMsg">QRを枠に入れてください</p><label class="ghost" style="display:block;border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer">カメラが動かないときは写真を撮る<input type="file" accept="image/*" capture="environment" id="scanFile" style="display:none"></label><button class="ghost" data-a="closeOnly" style="width:100%;margin-top:8px">やめる</button>`;
+  $('pop').classList.add('on');
+  $('scanFile').onchange=async e=>{const fl=e.target.files[0];if(!fl)return;const im=await createImageBitmap(fl);const k=Math.min(1,1200/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;const g=cv.getContext('2d');g.drawImage(im,0,0,cv.width,cv.height);const q=jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(q)done(f,q.data);else toast('QRが見つかりませんでした。もう一度撮ってください')};
+  try{scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){$('scanMsg').textContent='カメラを使えませんでした。下のボタンから写真を撮ってください';return}
+  const v=$('vid');v.srcObject=scanStream;await v.play().catch(()=>{});
+  const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});let busy=false;
+  scanTimer=setInterval(async()=>{if(busy||!v.videoWidth)return;busy=true;const k=Math.min(1,640/v.videoWidth);cv.width=v.videoWidth*k;cv.height=v.videoHeight*k;g.drawImage(v,0,0,cv.width,cv.height);const q=jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});if(q){const r=await checkCode(f,q.data);if(r===true){stopScan();doCheckin(f,S.fix?'GPS＋QR':'QR');return}$('scanMsg').textContent=r;await new Promise(z=>setTimeout(z,1500))}busy=false},250);
+}
+render();
+try{navigator.storage?.persist?.()}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+<script src="vendor/jsQR.js"></script>
+</body>
+</html>
