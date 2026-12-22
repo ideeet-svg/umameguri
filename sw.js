@@ -1,5 +1,5 @@
 // アプリ本体をキャッシュして、電波の弱い競馬場や牧場でも開けるようにする
-const V='umameguri-v3';
+const V='umameguri-v4';
 const FILES=['./','index.html','manifest.webmanifest','vendor/jsQR.js','config.js','auth.js','privacy.html','icon-192.png','icon-512.png','icon-180.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim()});
